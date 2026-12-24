@@ -1,0 +1,12 @@
+{
+  "name": "@eucli-projects/eucli-cli-release-workflows",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}
