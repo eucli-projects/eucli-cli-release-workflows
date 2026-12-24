@@ -101,3 +101,5 @@ npm test
 # Or specify Layer-1 core path explicitly
 RELEASE_CORE_DIR=/path/to/release-workflows npm test
 ```
+
+CI 还会使用冒烟夹具 [Smoke Fixture CLI](tests/fixtures/smoke-cli/README.md) 通过 `workflow_call`（`dry_run: true`）端到端验证 `.github/workflows/release-cli.yml`。
