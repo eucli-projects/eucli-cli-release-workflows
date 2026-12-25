@@ -6,11 +6,13 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  CANONICAL_PLATFORM_ARTIFACTS,
   DEFAULT_CLI_INDEX_BRANCH,
   DEFAULT_CLI_INDEX_FILE,
   DEFAULT_CLI_INDEX_REPO,
   buildCliEntryTemplates,
   createCliChannel,
+  matchCanonicalPlatformArtifacts,
   runCliRelease,
 } from '../lib/cli.mjs';
 import { loadReleaseCore, resolveCoreDir } from '../lib/load-core.mjs';
@@ -305,4 +307,87 @@ test('bin/cli-release.mjs fails fast on invalid --platform format', () => {
   });
   assert.equal(res.status, 1);
   assert.match(res.stderr, /VALIDATION_ERROR/);
+});
+
+test('matchCanonicalPlatformArtifacts matches exact, wildcard, and rejects invalid patterns', () => {
+  assert.deepEqual(
+    CANONICAL_PLATFORM_ARTIFACTS.map((item) => item.artifactName),
+    ['cli-windows-x86_64', 'cli-linux-x86_64', 'cli-linux-aarch64'],
+  );
+
+  assert.deepEqual(
+    matchCanonicalPlatformArtifacts('cli-*', core).map((item) => item.platform),
+    ['windows-x86_64', 'linux-x86_64', 'linux-aarch64'],
+  );
+  assert.deepEqual(
+    cli.matchCanonicalPlatformArtifacts('cli-windows-x86_64').map((item) => item.platform),
+    ['windows-x86_64'],
+  );
+  assert.deepEqual(
+    matchCanonicalPlatformArtifacts('  cli-linux-*  ', core).map((item) => item.platform),
+    ['linux-x86_64', 'linux-aarch64'],
+  );
+  assert.deepEqual(
+    matchCanonicalPlatformArtifacts('cli-*-x86_64', core).map((item) => item.platform),
+    ['windows-x86_64', 'linux-x86_64'],
+  );
+  assert.deepEqual(
+    matchCanonicalPlatformArtifacts('cli-windows-x??_64', core).map((item) => item.platform),
+    ['windows-x86_64'],
+  );
+
+  // Regex metacharacters must be treated literally, never as regex syntax.
+  assert.throws(() => matchCanonicalPlatformArtifacts('cli-windows-x86_64.', core), /未匹配任何标准 CLI 平台产物名/);
+  assert.throws(() => matchCanonicalPlatformArtifacts('cli-(windows|linux)-x86_64', core), /未匹配任何标准 CLI 平台产物名/);
+  assert.throws(() => matchCanonicalPlatformArtifacts('server-*', core), /未匹配任何标准 CLI 平台产物名/);
+  assert.throws(() => matchCanonicalPlatformArtifacts('', core), /非空字符串/);
+  assert.throws(() => matchCanonicalPlatformArtifacts('   ', core), /非空字符串/);
+});
+
+test('runCliRelease handles single-platform Windows-only CLI artifacts directory', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eucli-cli-single-'));
+  try {
+    const repo = path.join(dir, 'repo');
+    fs.mkdirSync(repo, { recursive: true });
+    fs.writeFileSync(path.join(repo, 'version.json'), JSON.stringify({ version: '0.2.6' }));
+    fs.writeFileSync(
+      path.join(repo, 'eucli-cli.json'),
+      JSON.stringify({
+        id: 'hyp',
+        name: 'HyperCortex CLI',
+        description: 'Single-platform Windows CLI',
+        versionSource: 'version.json',
+        package: {
+          windowsExecutable: 'hyp.exe',
+        },
+        verify: {
+          skipVersionProbe: true,
+        },
+      }),
+    );
+
+    const artifacts = path.join(dir, 'artifacts');
+    fs.mkdirSync(path.join(artifacts, 'cli-windows-x86_64'), { recursive: true });
+    fs.writeFileSync(path.join(artifacts, 'cli-windows-x86_64', 'hyp.exe'), 'MZ-hyp-win');
+
+    const result = await runCliRelease(
+      {
+        repoDir: repo,
+        releaseRepo: 'eucli-projects/hypercortex',
+        artifactsDir: artifacts,
+        dryRun: true,
+        noIndex: true,
+        skipVersionProbe: true,
+      },
+      {},
+      core,
+    );
+
+    assert.equal(result.id, 'hyp');
+    assert.equal(result.version, '0.2.6');
+    assert.deepEqual(result.platforms, ['windows-x86_64']);
+    assert.equal(result.assets.length, 3);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

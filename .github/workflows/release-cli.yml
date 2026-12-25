@@ -89,11 +89,52 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Download built CLI platform artifacts
+      - name: Resolve matching platform artifacts
+        id: match-platforms
+        shell: bash
+        env:
+          ARTIFACTS_PATTERN: ${{ inputs.artifacts_pattern }}
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import { loadReleaseCore } from "./domain/lib/load-core.mjs";
+            import {
+              CANONICAL_PLATFORM_ARTIFACTS,
+              matchCanonicalPlatformArtifacts,
+            } from "./domain/lib/cli.mjs";
+
+            const core = await loadReleaseCore("./core");
+            const matched = new Set(
+              matchCanonicalPlatformArtifacts(process.env.ARTIFACTS_PATTERN ?? "", core).map(
+                (item) => item.platform,
+              ),
+            );
+            const lines = CANONICAL_PLATFORM_ARTIFACTS.map(
+              (item) => `${item.outputKey}=${matched.has(item.platform) ? "true" : "false"}`,
+            );
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`);
+          '
+
+      - name: Download Windows x86_64 CLI artifact
+        if: steps.match-platforms.outputs.windows_x86_64 == 'true'
         uses: actions/download-artifact@v8
         with:
-          pattern: ${{ inputs.artifacts_pattern }}
-          path: artifacts
+          pattern: cli-windows-x86_64
+          path: artifacts/cli-windows-x86_64
+
+      - name: Download Linux x86_64 CLI artifact
+        if: steps.match-platforms.outputs.linux_x86_64 == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: cli-linux-x86_64
+          path: artifacts/cli-linux-x86_64
+
+      - name: Download Linux aarch64 CLI artifact
+        if: steps.match-platforms.outputs.linux_aarch64 == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: cli-linux-aarch64
+          path: artifacts/cli-linux-aarch64
 
       - name: Run CLI release engine
         shell: bash
@@ -102,6 +143,7 @@ jobs:
           INDEX_REPO_TOKEN: ${{ secrets.INDEX_REPO_TOKEN }}
         run: |
           set -euo pipefail
+          mkdir -p artifacts
           ARGS=(
             domain/bin/cli-release.mjs
             --core core
