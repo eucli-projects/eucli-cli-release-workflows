@@ -89,13 +89,27 @@ jobs:
           retention-days: 1
 
   smoke-release-cli:
-    name: Live Reusable Workflow Smoke (release-cli)
+    name: Live Reusable Workflow Smoke (3-Platform)
     needs: [unit-tests, smoke-build-fixture]
     permissions:
       contents: write
     uses: ./.github/workflows/release-cli.yml
     with:
       manifest_path: tests/fixtures/smoke-cli/eucli-cli.json
+      dry_run: true
+      skip_version_probe: true
+      domain_ref: ${{ github.sha }}
+      core_ref: main
+
+  smoke-release-cli-single:
+    name: Live Reusable Workflow Smoke (Single-Platform)
+    needs: [unit-tests, smoke-build-fixture]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-cli.yml
+    with:
+      manifest_path: tests/fixtures/smoke-cli/eucli-cli.json
+      artifacts_pattern: cli-windows-x86_64
       dry_run: true
       skip_version_probe: true
       domain_ref: ${{ github.sha }}
