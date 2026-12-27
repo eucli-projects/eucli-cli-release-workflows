@@ -353,12 +353,12 @@ test('runCliRelease handles single-platform Windows-only CLI artifacts directory
     fs.writeFileSync(
       path.join(repo, 'eucli-cli.json'),
       JSON.stringify({
-        id: 'hyp',
-        name: 'HyperCortex CLI',
+        id: 'demo-win-cli',
+        name: 'Demo Windows CLI',
         description: 'Single-platform Windows CLI',
         versionSource: 'version.json',
         package: {
-          windowsExecutable: 'hyp.exe',
+          windowsExecutable: 'demo-win.exe',
         },
         verify: {
           skipVersionProbe: true,
@@ -368,12 +368,12 @@ test('runCliRelease handles single-platform Windows-only CLI artifacts directory
 
     const artifacts = path.join(dir, 'artifacts');
     fs.mkdirSync(path.join(artifacts, 'cli-windows-x86_64'), { recursive: true });
-    fs.writeFileSync(path.join(artifacts, 'cli-windows-x86_64', 'hyp.exe'), 'MZ-hyp-win');
+    fs.writeFileSync(path.join(artifacts, 'cli-windows-x86_64', 'demo-win.exe'), 'MZ-demo-win');
 
     const result = await runCliRelease(
       {
         repoDir: repo,
-        releaseRepo: 'eucli-projects/hypercortex',
+        releaseRepo: 'eucli-projects/demo-win-cli',
         artifactsDir: artifacts,
         dryRun: true,
         noIndex: true,
@@ -383,7 +383,7 @@ test('runCliRelease handles single-platform Windows-only CLI artifacts directory
       core,
     );
 
-    assert.equal(result.id, 'hyp');
+    assert.equal(result.id, 'demo-win-cli');
     assert.equal(result.version, '0.2.6');
     assert.deepEqual(result.platforms, ['windows-x86_64']);
     assert.equal(result.assets.length, 3);
